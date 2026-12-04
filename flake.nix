@@ -5,7 +5,7 @@
     # webtop-nix's nixpkgs: one Qt tree with its grafted KWin (webtop-nix README, "KWin without a GPU"), and its image
     # builder's skopeo, so a layer compresses to the same blob as in the last build.
     nixpkgs.follows = "webtop-nix/nixpkgs";
-    webtop-nix.url = "github:lhns/webtop-nix/3fb1b1b688ef7da5e198230ae6869ea3460c5ecc";
+    webtop-nix.url = "github:lhns/webtop-nix/b795a2dbd94bc094e6901e6830acfc04d4a6e296";
   };
 
   outputs = { self, nixpkgs, webtop-nix, ... }:
