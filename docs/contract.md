@@ -399,7 +399,13 @@ When the desktop's phase is `Running`, requests go to `status.url` with
 `httputil.ReverseProxy` (`FlushInterval: -1`, websockets via `Upgrade`). For `/u/<user>/…` the
 prefix is stripped and `X-Forwarded-Prefix: /u/<user>` is set. `X-Forwarded-Host`,
 `X-Forwarded-Proto` and `X-Forwarded-For` are set; incoming values are kept (For: appended) only
-from a peer in `trustedProxyCIDRs`, and an incoming `X-Forwarded-Prefix` is always dropped. The user and groups headers are passed through.
+from a peer in `trustedProxyCIDRs`, and an incoming `X-Forwarded-Prefix` is always dropped.
+
+The desktop's web server runs as the desktop user, and for an admin on `/u/<user>/` the caller is not
+even that user, so nothing that could act as the caller elsewhere is forwarded, websocket upgrades
+included: `Authorization`, `Proxy-Authorization`, the user, groups and display name headers and
+`gateway.dropHeaders` are removed, and `Cookie` keeps only `gateway.forwardCookies` (default
+`selkies_token`), or is removed. The login proxy's session cookie is valid on every site it guards.
 Desktop state comes from a `Desktop` informer; the gateway reads no core resources.
 
 **Reload script.** In the response to a navigation (section 7.4) `GET` that is `200` with
@@ -798,6 +804,8 @@ gateway:
   trustedProxyCIDRs: []          # optional; empty = any peer trusted, desktop sees X-Forwarded-Proto: http
   cookieSecure: true
   displayNameHeader: Remote-Name  # empty header keeps the last name
+  forwardCookies: [selkies_token] # the only cookies proxied to a desktop (section 7.3)
+  dropHeaders: [Remote-Email]     # removed besides Authorization and the identity headers
   logoutUrl: ""                   # absolute http(s) URL the browser goes to on logout; empty: nowhere
   ssoLogoutDefaults: {onLogout: true, onLock: true}
   lockLogsOut: false              # offer Lock; it signs out at the provider, the session keeps running; needs logoutUrl

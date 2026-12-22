@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +72,8 @@ type Handler struct {
 	now     func() time.Time // time.Now; tests replace it
 	proxy   *httputil.ReverseProxy
 	agent   AppOpener
+	// dropHeaders never reach a desktop (stripCredentials).
+	dropHeaders []string
 	// touched is when a Touch was last attempted per desktop, so a cache that lags behind
 	// the patch does not repeat it on every request.
 	touched sync.Map
@@ -109,6 +112,8 @@ func NewHandler(o Options) (*Handler, error) {
 		ping:   o.PingInterval,
 		now:    time.Now,
 		agent:  o.Agent,
+		dropHeaders: append([]string{"Authorization", "Proxy-Authorization",
+			o.Config.UserHeader, o.Config.GroupsHeader, o.Config.DisplayNameHeader}, o.Config.DropHeaders...),
 	}
 	if h.ping <= 0 {
 		h.ping = pingInterval
@@ -170,9 +175,28 @@ func (h *Handler) rewrite(pr *httputil.ProxyRequest) {
 		// decodes it, so the hop to the desktop stays compressed.
 		pr.Out.Header.Del("Accept-Encoding")
 	}
+	h.stripCredentials(pr.Out.Header)
 	pr.Out.Header.Del("X-Forwarded-Prefix")
 	if t.prefix != "" {
 		pr.Out.Header.Set("X-Forwarded-Prefix", t.prefix)
+	}
+}
+
+// stripCredentials keeps from the desktop what would let it act as the caller elsewhere
+// (docs/contract.md, 7.3).
+func (h *Handler) stripCredentials(hd http.Header) {
+	for _, k := range h.dropHeaders {
+		hd.Del(k)
+	}
+	var keep []string
+	for _, c := range (&http.Request{Header: hd}).Cookies() {
+		if slices.Contains(h.cfg.ForwardCookies, c.Name) {
+			keep = append(keep, c.String())
+		}
+	}
+	hd.Del("Cookie")
+	if len(keep) > 0 {
+		hd.Set("Cookie", strings.Join(keep, "; "))
 	}
 }
 

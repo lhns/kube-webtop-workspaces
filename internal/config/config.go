@@ -125,6 +125,10 @@ type Gateway struct {
 	LockLogsOut bool `json:"lockLogsOut"`
 	// SSOLogoutDefaults are the events that log out at the provider when the user has not chosen.
 	SSOLogoutDefaults SSOLogout `json:"ssoLogoutDefaults"`
+	// ForwardCookies are the only cookies proxied to a desktop (docs/contract.md, 7.3).
+	ForwardCookies []string `json:"forwardCookies"`
+	// DropHeaders are removed before proxying, besides credentials and the identity headers.
+	DropHeaders []string `json:"dropHeaders"`
 }
 
 // SSOLogout says which session events sign the browser out at the login provider.
@@ -230,6 +234,12 @@ func (c *Config) Default() {
 	def(&g.DisplayNameHeader, "Remote-Name")
 	if g.CookieSecure == nil {
 		g.CookieSecure = ptr(true)
+	}
+	if g.ForwardCookies == nil {
+		g.ForwardCookies = []string{"selkies_token"}
+	}
+	if g.DropHeaders == nil {
+		g.DropHeaders = []string{"Remote-Email"}
 	}
 }
 
