@@ -51,8 +51,8 @@ unknown keys. Defaults are in `values.yaml`.
 | `desktop.image` | `""` (required) | desktop image |
 | `desktop.stopAfterUnseen` | `0s` | stop (data kept) a desktop whose owner the gateway has not served for this long; `0s` = never, else at least `24h` (contract section 6) |
 | `gateway.displayNameHeader` | `Remote-Name` | header with the user's display name (desktop account name) |
-| `gateway.forwardCookies` | `[selkies_token]` | the only cookies proxied to a desktop; any other, such as the login proxy's session cookie, could act as the user on other sites from inside the desktop |
-| `gateway.dropHeaders` | `[Remote-Email]` | further request headers kept from the desktop; `Authorization`, `Proxy-Authorization` and the user, groups and display name headers always are |
+| `gateway.forwardCookies` | `[selkies_token]` | the only cookies proxied to a desktop (contract section 7.3) |
+| `gateway.dropHeaders` | `[Remote-Email]` | request headers removed before proxying, besides `Authorization`, `Proxy-Authorization` and the user, groups and display name headers |
 | `gateway.logoutUrl` | `""` | absolute http(s) URL the browser goes to when the desktop session logs out; empty: nowhere |
 | `gateway.ssoLogoutDefaults.onLogout` | `true` | sign out at the provider on logout, unless the user set `onLogout` in `~/.config/webtop/session.conf` |
 | `gateway.lockLogsOut` | `false` | offer Lock in the desktop; using it signs the browser out at the provider while the session keeps running. Needs `gateway.logoutUrl` (the chart fails without it). `false`: Lock is hidden and blocked |

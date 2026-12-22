@@ -399,11 +399,13 @@ When the desktop's phase is `Running`, requests go to `status.url` with
 `httputil.ReverseProxy` (`FlushInterval: -1`, websockets via `Upgrade`). For `/u/<user>/…` the
 prefix is stripped and `X-Forwarded-Prefix: /u/<user>` is set. `X-Forwarded-Host`,
 `X-Forwarded-Proto` and `X-Forwarded-For` are set; incoming values are kept (For: appended) only
-from a peer in `trustedProxyCIDRs`, and an incoming `X-Forwarded-Prefix` is always dropped. The desktop's web server runs as the desktop
-user, and for an admin on `/u/<user>/` the caller is not that user, so nothing that lets it act as
-the caller elsewhere is passed: `Authorization`, `Proxy-Authorization`, the user, groups and display
-name headers and `gateway.dropHeaders` are removed, and `Cookie` keeps only `gateway.forwardCookies`
-(default `selkies_token`; none left: no `Cookie` header). This holds for websocket upgrades too.
+from a peer in `trustedProxyCIDRs`, and an incoming `X-Forwarded-Prefix` is always dropped.
+
+The desktop's web server runs as the desktop user, and for an admin on `/u/<user>/` the caller is not
+even that user, so nothing that could act as the caller elsewhere is forwarded, websocket upgrades
+included: `Authorization`, `Proxy-Authorization`, the user, groups and display name headers and
+`gateway.dropHeaders` are removed, and `Cookie` keeps only `gateway.forwardCookies` (default
+`selkies_token`), or is removed. The login proxy's session cookie is valid on every site it guards.
 Desktop state comes from a `Desktop` informer; the gateway reads no core resources.
 
 **Reload script.** In the response to a navigation (section 7.4) `GET` that is `200` with

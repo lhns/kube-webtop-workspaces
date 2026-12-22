@@ -167,11 +167,9 @@ gateway:
   cookieSecure: true          # false only when serving plain HTTP
   # The user's display name (desktop account name, shown by Plasma); empty header keeps the last one.
   displayNameHeader: Remote-Name
-  # SECURITY: the only cookies proxied to a desktop. The desktop user controls the server that
-  # receives them, and a login proxy's session cookie is valid on every site it guards.
+  # SECURITY: the only cookies proxied to a desktop; never add the login proxy's session cookie.
   forwardCookies: [selkies_token]
-  # Request headers kept from the desktop, besides Authorization, Proxy-Authorization and the user,
-  # groups and display name headers, which always are.
+  # Removed before proxying, besides Authorization and the user, groups and display name headers.
   dropHeaders: [Remote-Email]
   # Where the browser goes when the desktop session logs out (any absolute http(s) URL, e.g. the
   # login provider's logout endpoint with a return address). Empty: logging out redirects nowhere.

@@ -865,8 +865,7 @@ func TestBootPageSoftwareRestoreLine(t *testing.T) {
 	}
 }
 
-// The login proxy's session cookie is valid on every site it guards, and the desktop's web server
-// runs as the desktop user: no credential or identity header may reach it (docs/contract.md, 7.3).
+// docs/contract.md, 7.3: no credential or identity header reaches a desktop.
 func TestProxyStripsCredentials(t *testing.T) {
 	var got *http.Request
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -886,9 +885,9 @@ func TestProxyStripsCredentials(t *testing.T) {
 	e := newEnv(t, func(g *config.Gateway) { g.AdminGroup = "admins" },
 		desktop("alice", "alice", running(backend.URL)),
 		desktop("bob", "bob", running(backend.URL)))
-	const cookie = "authelia_session=TEST; webtop_csrf=c; selkies_token=keep; other=x; webtop_wake=1"
 	hdr := map[string]string{
-		"Cookie": cookie, "Authorization": "Basic VEVTVDpURVNU", "Proxy-Authorization": "Basic VEVTVA==",
+		"Cookie":        "authelia_session=TEST; webtop_csrf=c; selkies_token=keep; other=x; webtop_wake=1",
+		"Authorization": "Basic VEVTVDpURVNU", "Proxy-Authorization": "Basic VEVTVA==",
 		"Remote-Groups": "admins", "Remote-Name": "Alice", "Remote-Email": "alice@example.com",
 	}
 	check := func(t *testing.T) {
@@ -917,8 +916,11 @@ func TestProxyStripsCredentials(t *testing.T) {
 	t.Run("no allowed cookie drops the header", func(t *testing.T) {
 		got = nil
 		e.do("GET", "/x", map[string]string{"Cookie": "authelia_session=TEST"})
-		if got == nil || got.Header["Cookie"] != nil {
-			t.Fatalf("Cookie upstream = %q", got.Header["Cookie"])
+		if got == nil {
+			t.Fatal("backend not reached")
+		}
+		if c := got.Header["Cookie"]; c != nil {
+			t.Errorf("Cookie upstream = %q, want none", c)
 		}
 	})
 	t.Run("websocket", func(t *testing.T) {

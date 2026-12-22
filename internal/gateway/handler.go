@@ -72,6 +72,8 @@ type Handler struct {
 	now     func() time.Time // time.Now; tests replace it
 	proxy   *httputil.ReverseProxy
 	agent   AppOpener
+	// dropHeaders never reach a desktop (stripCredentials).
+	dropHeaders []string
 	// touched is when a Touch was last attempted per desktop, so a cache that lags behind
 	// the patch does not repeat it on every request.
 	touched sync.Map
@@ -110,6 +112,8 @@ func NewHandler(o Options) (*Handler, error) {
 		ping:   o.PingInterval,
 		now:    time.Now,
 		agent:  o.Agent,
+		dropHeaders: append([]string{"Authorization", "Proxy-Authorization",
+			o.Config.UserHeader, o.Config.GroupsHeader, o.Config.DisplayNameHeader}, o.Config.DropHeaders...),
 	}
 	if h.ping <= 0 {
 		h.ping = pingInterval
@@ -178,15 +182,10 @@ func (h *Handler) rewrite(pr *httputil.ProxyRequest) {
 	}
 }
 
-// stripCredentials removes what lets the desktop act as the caller elsewhere (docs/contract.md, 7.3).
-// For an admin on /u/<user>/ the caller is not the desktop's owner.
+// stripCredentials keeps from the desktop what would let it act as the caller elsewhere
+// (docs/contract.md, 7.3).
 func (h *Handler) stripCredentials(hd http.Header) {
-	for _, k := range []string{"Authorization", "Proxy-Authorization", h.cfg.UserHeader, h.cfg.GroupsHeader, h.cfg.DisplayNameHeader} {
-		if k != "" {
-			hd.Del(k)
-		}
-	}
-	for _, k := range h.cfg.DropHeaders {
+	for _, k := range h.dropHeaders {
 		hd.Del(k)
 	}
 	var keep []string
