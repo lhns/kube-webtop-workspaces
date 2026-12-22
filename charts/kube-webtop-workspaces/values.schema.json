@@ -212,6 +212,8 @@
         "trustedProxyCIDRs": {"type": "array", "items": {"type": "string"}},
         "cookieSecure": {"type": "boolean"},
         "displayNameHeader": {"type": "string"},
+        "forwardCookies": {"type": "array", "items": {"type": "string"}},
+        "dropHeaders": {"type": "array", "items": {"type": "string"}},
         "logoutUrl": {"type": "string", "pattern": "^(https?://.+)?$"},
         "ssoLogoutDefaults": {
           "type": "object",

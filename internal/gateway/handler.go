@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -170,9 +171,33 @@ func (h *Handler) rewrite(pr *httputil.ProxyRequest) {
 		// decodes it, so the hop to the desktop stays compressed.
 		pr.Out.Header.Del("Accept-Encoding")
 	}
+	h.stripCredentials(pr.Out.Header)
 	pr.Out.Header.Del("X-Forwarded-Prefix")
 	if t.prefix != "" {
 		pr.Out.Header.Set("X-Forwarded-Prefix", t.prefix)
+	}
+}
+
+// stripCredentials removes what lets the desktop act as the caller elsewhere (docs/contract.md, 7.3).
+// For an admin on /u/<user>/ the caller is not the desktop's owner.
+func (h *Handler) stripCredentials(hd http.Header) {
+	for _, k := range []string{"Authorization", "Proxy-Authorization", h.cfg.UserHeader, h.cfg.GroupsHeader, h.cfg.DisplayNameHeader} {
+		if k != "" {
+			hd.Del(k)
+		}
+	}
+	for _, k := range h.cfg.DropHeaders {
+		hd.Del(k)
+	}
+	var keep []string
+	for _, c := range (&http.Request{Header: hd}).Cookies() {
+		if slices.Contains(h.cfg.ForwardCookies, c.Name) {
+			keep = append(keep, c.String())
+		}
+	}
+	hd.Del("Cookie")
+	if len(keep) > 0 {
+		hd.Set("Cookie", strings.Join(keep, "; "))
 	}
 }
 

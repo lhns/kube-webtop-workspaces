@@ -3,6 +3,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,6 +17,9 @@ func TestDefaults(t *testing.T) {
 		!*c.Controller.RequireAgentReady || len(c.Controller.CleanExitCodes) != 1 || c.Storage.MountPath != "/persist" ||
 		c.Controller.MaxConcurrentReconciles != 4 || c.Desktop.TunResource != "webtop.lhns.github.io/tun" {
 		t.Fatalf("unexpected defaults: %+v", c)
+	}
+	if !slices.Equal(c.Gateway.ForwardCookies, []string{"selkies_token"}) || !slices.Equal(c.Gateway.DropHeaders, []string{"Remote-Email"}) {
+		t.Fatalf("gateway header defaults: %+v", c.Gateway)
 	}
 	if c.ValidateController() == nil {
 		t.Fatal("controller config without image/url must fail")

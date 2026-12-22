@@ -562,9 +562,6 @@ func TestProxy(t *testing.T) {
 		if got.Header.Get("X-Forwarded-Host") != "example.com" || got.Header.Get("X-Forwarded-Proto") != "http" || got.Header.Get("X-Forwarded-For") == "" {
 			t.Errorf("forwarded headers: %v", got.Header)
 		}
-		if got.Header.Get("Remote-User") != "alice" || got.Header.Get("Remote-Groups") != "g1" {
-			t.Errorf("auth headers not passed: %v", got.Header)
-		}
 	})
 	t.Run("spoofed prefix header dropped", func(t *testing.T) {
 		e.do("GET", "/", map[string]string{"X-Forwarded-Prefix": "/evil", "X-Forwarded-Host": "evil"})
@@ -866,4 +863,84 @@ func TestBootPageSoftwareRestoreLine(t *testing.T) {
 	if ev := eventOf(desktop("alice", "alice"), time.Now(), false); ev.SoftwareRestore {
 		t.Error("restore event without status")
 	}
+}
+
+// The login proxy's session cookie is valid on every site it guards, and the desktop's web server
+// runs as the desktop user: no credential or identity header may reach it (docs/contract.md, 7.3).
+func TestProxyStripsCredentials(t *testing.T) {
+	var got *http.Request
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Clone(context.Background())
+		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			conn, rw, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+			io.WriteString(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+			rw.Flush()
+		}
+	}))
+	defer backend.Close()
+
+	e := newEnv(t, func(g *config.Gateway) { g.AdminGroup = "admins" },
+		desktop("alice", "alice", running(backend.URL)),
+		desktop("bob", "bob", running(backend.URL)))
+	const cookie = "authelia_session=TEST; webtop_csrf=c; selkies_token=keep; other=x; webtop_wake=1"
+	hdr := map[string]string{
+		"Cookie": cookie, "Authorization": "Basic VEVTVDpURVNU", "Proxy-Authorization": "Basic VEVTVA==",
+		"Remote-Groups": "admins", "Remote-Name": "Alice", "Remote-Email": "alice@example.com",
+	}
+	check := func(t *testing.T) {
+		t.Helper()
+		if got == nil {
+			t.Fatal("backend not reached")
+		}
+		if c := got.Header.Values("Cookie"); len(c) != 1 || c[0] != "selkies_token=keep" {
+			t.Errorf("Cookie upstream = %q, want only selkies_token", c)
+		}
+		for _, k := range []string{"Authorization", "Proxy-Authorization", "Remote-User", "Remote-Groups", "Remote-Name", "Remote-Email"} {
+			if v := got.Header.Get(k); v != "" {
+				t.Errorf("%s reached the desktop: %q", k, v)
+			}
+		}
+	}
+	for _, target := range []string{"/x", "/u/bob/x"} {
+		t.Run(target, func(t *testing.T) {
+			got = nil
+			if rec := e.do("GET", target, hdr); rec.Code != 200 {
+				t.Fatalf("code %d", rec.Code)
+			}
+			check(t)
+		})
+	}
+	t.Run("no allowed cookie drops the header", func(t *testing.T) {
+		got = nil
+		e.do("GET", "/x", map[string]string{"Cookie": "authelia_session=TEST"})
+		if got == nil || got.Header["Cookie"] != nil {
+			t.Fatalf("Cookie upstream = %q", got.Header["Cookie"])
+		}
+	})
+	t.Run("websocket", func(t *testing.T) {
+		got = nil
+		srv := httptest.NewServer(e.h)
+		defer srv.Close()
+		conn, err := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(10 * time.Second))
+		req := "GET /ws HTTP/1.1\r\nHost: x\r\nRemote-User: alice\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+			"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
+		for k, v := range hdr {
+			req += k + ": " + v + "\r\n"
+		}
+		io.WriteString(conn, req+"\r\n")
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil || resp.StatusCode != 101 {
+			t.Fatalf("status %v, %v", resp, err)
+		}
+		check(t)
+	})
 }
